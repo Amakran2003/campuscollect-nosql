@@ -1,62 +1,143 @@
 {
   "application": "CampusCollect",
-  "principe": "Les services ne lisent pas directement la base de donnees des autres services. Ils recoivent des evenements et gardent des repliques locales des donnees utiles.",
+  "principe": "Messages autonomes. Fusionner les champs modifies sans effacer les autres. Ignorer les versions deja appliquees. Demonstration sequentielle.",
   "evenements": [
     {
+      "evenementId": "evt-001",
       "nom": "ProduitCree",
-      "objectif": "Creer une replique produit dans le service commande.",
       "serviceEmetteur": "catalogue-service",
       "serviceRecepteur": "commande-service",
-      "donneeAgregatModifiee": "produit",
+      "agregatId": "prod-001",
+      "version": 1,
+      "donneesModifiees": [
+        "produitId",
+        "nom",
+        "categorie",
+        "prixCentimes",
+        "stockDisponible",
+        "pointVenteId",
+        "version"
+      ],
       "nouvelleValeur": {
         "produitId": "prod-001",
         "nom": "Sandwich poulet",
-        "prix": 4.5,
+        "categorie": "repas",
+        "prixCentimes": 450,
         "stockDisponible": 25,
-        "pointVenteId": "pv-restaurant-a"
-      },
-      "repliqueDansServiceRecepteur": {
-        "nomAgregat": "ProduitCatalogueReplica",
-        "donnees": {
-          "produitId": "prod-001",
-          "nom": "Sandwich poulet",
-          "prix": 4.5,
-          "stockDisponible": 25,
-          "actif": true
-        }
+        "pointVenteId": "pv-restaurant-a",
+        "version": 1
       }
     },
     {
+      "evenementId": "evt-002",
       "nom": "StockProduitModifie",
-      "objectif": "Mettre a jour le stock de la replique produit dans le service commande.",
       "serviceEmetteur": "catalogue-service",
       "serviceRecepteur": "commande-service",
-      "donneeAgregatModifiee": "stockDisponible",
-      "nouvelleValeur": 18,
-      "repliqueDansServiceRecepteur": {
-        "nomAgregat": "ProduitCatalogueReplica",
-        "donnees": {
-          "produitId": "prod-001",
-          "stockDisponible": 18,
-          "dateDerniereSynchronisation": "2026-10-08T10:30:00Z"
-        }
+      "agregatId": "prod-001",
+      "version": 2,
+      "donneesModifiees": [
+        "stockDisponible"
+      ],
+      "nouvelleValeur": {
+        "produitId": "prod-001",
+        "stockDisponible": 23
       }
     },
     {
-      "nom": "CommandePrete",
-      "objectif": "Informer le service notification qu'une commande peut etre retiree.",
+      "evenementId": "evt-003",
+      "nom": "CommandeCreee",
       "serviceEmetteur": "commande-service",
       "serviceRecepteur": "notification-service",
-      "donneeAgregatModifiee": "statut",
-      "nouvelleValeur": "PRETE",
-      "repliqueDansServiceRecepteur": {
-        "nomAgregat": "CommandeNotificationReplica",
-        "donnees": {
-          "commandeId": "cmd-001",
-          "utilisateurId": "etu-123",
-          "statut": "PRETE",
-          "creneauRetrait": "2026-10-08T12:30:00Z"
-        }
+      "agregatId": "cmd-001",
+      "version": 1,
+      "donneesModifiees": [
+        "commandeId",
+        "utilisateurId",
+        "statut",
+        "creneauRetrait"
+      ],
+      "nouvelleValeur": {
+        "commandeId": "cmd-001",
+        "utilisateurId": "etu-123",
+        "statut": "EN_PREPARATION",
+        "creneauRetrait": "2026-10-08T12:30:00Z"
+      }
+    },
+    {
+      "evenementId": "evt-004",
+      "nom": "CommandePrete",
+      "serviceEmetteur": "commande-service",
+      "serviceRecepteur": "notification-service",
+      "agregatId": "cmd-001",
+      "version": 2,
+      "donneesModifiees": [
+        "statut"
+      ],
+      "nouvelleValeur": {
+        "commandeId": "cmd-001",
+        "statut": "PRETE"
+      }
+    },
+    {
+      "evenementId": "evt-005",
+      "nom": "CommandeRetiree",
+      "serviceEmetteur": "commande-service",
+      "serviceRecepteur": "statistique-service",
+      "agregatId": "cmd-001",
+      "version": 3,
+      "donneesModifiees": [
+        "statut",
+        "dateRetrait"
+      ],
+      "nouvelleValeur": {
+        "commandeId": "cmd-001",
+        "utilisateurId": "etu-123",
+        "statut": "RETIREE",
+        "lignes": [
+          {
+            "produitId": "prod-001",
+            "nomProduitAchat": "Sandwich poulet",
+            "prixUnitaireCentimes": 450,
+            "quantite": 2
+          }
+        ],
+        "montantTotalCentimes": 900,
+        "creneauRetrait": "2026-10-08T12:30:00Z",
+        "dateCreation": "2026-10-08T10:20:00Z",
+        "version": 3,
+        "dateRetrait": "2026-10-08T12:35:00Z"
+      }
+    }
+  ],
+  "repliques": [
+    {
+      "service": "commande-service",
+      "source": "catalogue-service",
+      "nomAgregat": "ProduitCatalogueReplica",
+      "creation": "ProduitCree",
+      "miseAJour": "StockProduitModifie",
+      "donnees": {
+        "produitId": "prod-001",
+        "nom": "Sandwich poulet",
+        "categorie": "repas",
+        "prixCentimes": 450,
+        "stockDisponible": 23,
+        "pointVenteId": "pv-restaurant-a",
+        "version": 2
+      }
+    },
+    {
+      "service": "notification-service",
+      "source": "commande-service",
+      "nomAgregat": "CommandeNotificationReplica",
+      "creation": "CommandeCreee",
+      "miseAJour": "CommandePrete",
+      "donnees": {
+        "commandeId": "cmd-001",
+        "utilisateurId": "etu-123",
+        "statut": "PRETE",
+        "creneauRetrait": "2026-10-08T12:30:00Z",
+        "version": 2
       }
     }
   ]

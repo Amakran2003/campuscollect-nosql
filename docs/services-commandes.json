@@ -1,73 +1,101 @@
 {
   "application": "CampusCollect",
+  "format": "Exemples concrets, pas des JSON Schemas.",
   "services": [
     {
       "nom": "catalogue-service",
-      "responsabilite": "Gerer les produits, les prix et les stocks disponibles sur le campus.",
       "commandes": [
         {
           "nom": "AjouterProduit",
-          "description": "Ajoute un nouveau produit au catalogue.",
           "donnees": {
-            "produitId": "string",
-            "nom": "string",
-            "categorie": "string",
-            "prix": "number",
-            "stockDisponible": "number",
-            "pointVenteId": "string"
+            "produitId": "prod-001",
+            "nom": "Sandwich poulet",
+            "categorie": "repas",
+            "prixCentimes": 450,
+            "stockDisponible": 25,
+            "pointVenteId": "pv-restaurant-a",
+            "version": 1
           }
         },
         {
           "nom": "ModifierStockProduit",
-          "description": "Met a jour le stock disponible d'un produit.",
           "donnees": {
-            "produitId": "string",
-            "nouveauStockDisponible": "number"
+            "produitId": "prod-001",
+            "nouveauStockDisponible": 23
           }
         }
       ]
     },
     {
       "nom": "commande-service",
-      "responsabilite": "Gerer les paniers, la validation des commandes et leur statut.",
       "commandes": [
         {
           "nom": "CreerCommande",
-          "description": "Cree une commande a partir du panier d'un utilisateur.",
           "donnees": {
-            "commandeId": "string",
-            "utilisateurId": "string",
+            "commandeId": "cmd-001",
+            "utilisateurId": "etu-123",
             "lignes": [
               {
-                "produitId": "string",
-                "quantite": "number"
+                "produitId": "prod-001",
+                "quantite": 2
               }
             ],
-            "creneauRetrait": "string"
+            "creneauRetrait": "2026-10-08T12:30:00Z"
           }
         },
         {
           "nom": "ChangerStatutCommande",
-          "description": "Change le statut d'une commande.",
           "donnees": {
-            "commandeId": "string",
-            "nouveauStatut": "EN_PREPARATION | PRETE | RETIREE | ANNULEE"
-          }
+            "commandeId": "cmd-001",
+            "nouveauStatut": "PRETE"
+          },
+          "statutsAutorises": [
+            "EN_PREPARATION",
+            "PRETE",
+            "RETIREE",
+            "ANNULEE"
+          ]
         }
       ]
     },
     {
       "nom": "notification-service",
-      "responsabilite": "Preparer les notifications envoyees aux utilisateurs.",
       "commandes": [
         {
           "nom": "CreerNotification",
-          "description": "Prepare une notification pour un utilisateur.",
           "donnees": {
-            "notificationId": "string",
-            "utilisateurId": "string",
-            "type": "COMMANDE_CREEE | COMMANDE_PRETE | COMMANDE_ANNULEE",
-            "message": "string"
+            "notificationId": "notif-evt-003",
+            "commandeId": "cmd-001",
+            "utilisateurId": "etu-123",
+            "type": "COMMANDE_CREEE",
+            "message": "Votre commande cmd-001 est en preparation."
+          }
+        }
+      ]
+    },
+    {
+      "nom": "statistique-service",
+      "etapeIntroduction": 6,
+      "commandes": [
+        {
+          "nom": "ProjeterCommandeRetiree",
+          "donnees": {
+            "commandeId": "cmd-001",
+            "utilisateurId": "etu-123",
+            "statut": "RETIREE",
+            "lignes": [
+              {
+                "produitId": "prod-001",
+                "nomProduitAchat": "Sandwich poulet",
+                "prixUnitaireCentimes": 450,
+                "quantite": 2
+              }
+            ],
+            "montantTotalCentimes": 900,
+            "creneauRetrait": "2026-10-08T12:30:00Z",
+            "dateCreation": "2026-10-08T10:20:00Z",
+            "version": 3,
+            "dateRetrait": "2026-10-08T12:35:00Z"
           }
         }
       ]

@@ -2,50 +2,34 @@
   "application": "CampusCollect",
   "nouveauService": {
     "nom": "statistique-service",
-    "objectif": "Construire des statistiques de vente par produit, categorie et point de vente."
+    "objectif": "Statistiques par produit et jour UTC."
   },
   "source": {
     "serviceEmetteur": "commande-service",
+    "serviceRecepteur": "statistique-service",
     "evenement": "CommandeRetiree",
-    "donneesSource": {
-      "commandeId": "cmd-001",
-      "dateRetrait": "2026-10-08T12:35:00Z",
-      "lignes": [
-        {
-          "produitId": "prod-001",
-          "nomProduitReplica": "Sandwich poulet",
-          "prixUnitaireReplica": 4.5,
-          "quantite": 2
-        }
-      ],
-      "montantTotal": 9
+    "replica": "Copie locale de nouvelleValeur, indexee par commandeId."
+  },
+  "transformation": [
+    "Extraire le jour UTC de dateRetrait.",
+    "Regrouper les lignes par produitId.",
+    "Cumuler quantiteVendue et quantite * prixUnitaireCentimes.",
+    "Incrementer nombreCommandes une fois par produit distinct et commande.",
+    "Ignorer les commandes deja projetees dans cette demonstration sequentielle."
+  ],
+  "agregatCible": {
+    "nomAgregat": "StatistiquesProduitJour",
+    "exemple": {
+      "date": "2026-10-08",
+      "produitId": "prod-001",
+      "quantiteVendue": 2,
+      "chiffreAffairesCentimes": 900,
+      "nombreCommandes": 1
     }
   },
-  "projection": {
-    "description": "Le service statistique transforme les lignes de commande en indicateurs agreges.",
-    "agregatCible": {
-      "nomAgregat": "StatistiquesProduitJour",
-      "exemple": {
-        "date": "2026-10-08",
-        "produitId": "prod-001",
-        "nomProduit": "Sandwich poulet",
-        "quantiteVendue": 2,
-        "chiffreAffaires": 9,
-        "nombreCommandes": 1
-      }
-    }
-  },
-  "requeteExemple": {
-    "description": "Afficher les 5 produits les plus vendus pour une date donnee.",
-    "pseudoMongoQuery": {
-      "collection": "statistiquesProduitJour",
-      "filter": {
-        "date": "2026-10-08"
-      },
-      "sort": {
-        "quantiteVendue": -1
-      },
-      "limit": 5
-    }
+  "requete": {
+    "description": "Top 5 des produits par quantite vendue.",
+    "commandeRedis": "ZRANGE training:campuscollect:<execution>:statistique:classement:2026-10-08 0 4 REV WITHSCORES",
+    "detailRedis": "HGETALL training:campuscollect:<execution>:statistique:produit:2026-10-08:prod-001"
   }
 }

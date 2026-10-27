@@ -33,6 +33,7 @@ mettre a jour des repliques locales des donnees necessaires a leur autonomie.
 - `docs/agregats-services.json` : agregats principaux de chaque service.
 - `docs/evenements-replication.json` : evenements entre services et repliques.
 - `docs/projection-nouveau-service.json` : projection vers un nouveau service.
+- [Demonstration Redis](docs/redis.md) : commandes, scenario et verification.
 
 ## Avancement par etape
 
@@ -67,6 +68,24 @@ Le fichier contient au moins :
 
 La projection vers le nouveau `statistique-service` est definie dans
 `docs/projection-nouveau-service.json`.
+
+### Etape 7 : stocker les agregats et les evenements dans Redis
+
+Prerequis : Docker Desktop demarre et Python 3. Depuis la racine du depot :
+
+```bash
+docker compose up -d --wait
+docker compose exec redis redis-cli PING
+python3 scripts/demo_redis.py
+```
+
+Le script affiche les verifications et un prefixe unique par execution.
+Il ne supprime aucune cle existante. Redis conserve les donnees dans un volume.
+Le conteneur du projet est independant de celui du cours, sans port hote expose.
+
+Les trois services initiaux sont completes par le service statistique a l'etape 6.
+Il s'agit d'une demonstration sequentielle des donnees et des echanges,
+pas de quatre serveurs applicatifs deployes.
 
 ## Depot Git
 

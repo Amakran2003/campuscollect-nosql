@@ -1,5 +1,11 @@
 {
   "application": "CampusCollect",
+  "regles": [
+    "Chaque service possede ses donnees. Les repliques sont des copies locales.",
+    "Montants entiers en centimes EUR.",
+    "Prix et nom des lignes de commande sont figes a l'achat.",
+    "Stock replique indicatif : une application complete doit reserver le stock au catalogue."
+  ],
   "agregats": [
     {
       "service": "catalogue-service",
@@ -8,13 +14,10 @@
         "produitId": "prod-001",
         "nom": "Sandwich poulet",
         "categorie": "repas",
-        "prix": 4.5,
+        "prixCentimes": 450,
         "stockDisponible": 25,
-        "pointVente": {
-          "pointVenteId": "pv-restaurant-a",
-          "nom": "Restaurant universitaire A"
-        },
-        "dateDerniereModification": "2026-10-08T10:15:00Z"
+        "pointVenteId": "pv-restaurant-a",
+        "version": 1
       }
     },
     {
@@ -27,27 +30,27 @@
         "lignes": [
           {
             "produitId": "prod-001",
-            "nomProduitReplica": "Sandwich poulet",
-            "prixUnitaireReplica": 4.5,
+            "nomProduitAchat": "Sandwich poulet",
+            "prixUnitaireCentimes": 450,
             "quantite": 2
           }
         ],
-        "montantTotal": 9,
+        "montantTotalCentimes": 900,
         "creneauRetrait": "2026-10-08T12:30:00Z",
-        "dateCreation": "2026-10-08T10:20:00Z"
+        "dateCreation": "2026-10-08T10:20:00Z",
+        "version": 1
       }
     },
     {
       "service": "notification-service",
       "nomAgregat": "Notification",
       "exemple": {
-        "notificationId": "notif-001",
-        "utilisateurId": "etu-123",
+        "notificationId": "notif-evt-003",
         "commandeId": "cmd-001",
+        "utilisateurId": "etu-123",
         "type": "COMMANDE_CREEE",
         "message": "Votre commande cmd-001 est en preparation.",
-        "statutEnvoi": "A_ENVOYER",
-        "dateCreation": "2026-10-08T10:21:00Z"
+        "statutEnvoi": "A_ENVOYER"
       }
     }
   ]
