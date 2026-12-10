@@ -1,0 +1,1 @@
+"""Services autonomes CampusCollect."""
