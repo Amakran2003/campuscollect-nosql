@@ -57,6 +57,10 @@ def create_app(store=None):
         def product_create():
             return jsonify(domain.create_product(body())), 201
 
+        @app.patch("/produits/<identifier>")
+        def product_update(identifier):
+            return jsonify(domain.update_product(identifier, body()))
+
     if role == "commande":
         @app.get("/produits")
         def replicas():

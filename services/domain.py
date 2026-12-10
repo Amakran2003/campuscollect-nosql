@@ -42,6 +42,24 @@ class Domain:
             self.store.emit(db, "ProduitCree", product["produitId"], product, ["commande"])
         return product
 
+    def update_product(self, identifier, body):
+        version = integer(body.get("versionAttendue"), "versionAttendue", 1)
+        if not any(field in body for field in ("prixCentimes", "stockDisponible")):
+            raise Invalid("Indiquer prixCentimes ou stockDisponible")
+        with self.store.transaction() as db:
+            product = self.store.get(db, "produit", identifier)
+            if not product:
+                raise Invalid("Produit inconnu")
+            if product["version"] != version:
+                raise Conflict("Version obsolete : relire le produit")
+            for field in ("prixCentimes", "stockDisponible"):
+                if field in body:
+                    product[field] = integer(body[field], field)
+            product["version"] += 1
+            self.store.put(db, "produit", identifier, product)
+            self.store.emit(db, "ProduitModifie", identifier, product, ["commande"])
+        return product
+
     def request_order(self, body):
         identifier = text(body.get("commandeId"), "commandeId")
         user = text(body.get("utilisateurId"), "utilisateurId")
@@ -99,7 +117,7 @@ class Domain:
         role, name, data = self.store.service, event["type"], event["data"]
         if role == "catalogue" and name == "CommandeDemandee":
             self.reserve(db, data)
-        elif role == "commande" and name in ("ProduitCree", "StockProduitModifie"):
+        elif role == "commande" and name in ("ProduitCree", "ProduitModifie", "StockProduitModifie"):
             previous = self.store.get(db, "replica", data["produitId"])
             if previous is None or previous["version"] < data["version"]:
                 self.store.put(db, "replica", data["produitId"], data)

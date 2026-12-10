@@ -1,6 +1,7 @@
 import json
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from services.domain import Domain, Invalid, Conflict
 from services.store import Store
@@ -35,6 +36,24 @@ class DomainTests(unittest.TestCase):
                 dict(produitId="p1", quantite=1), dict(produitId="absent", quantite=1)]))
         with self.store.transaction() as db:
             self.assertEqual(self.store.get(db, "produit", "p1")["stockDisponible"], 2)
+
+    def test_concurrent_orders_do_not_oversell(self):
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            list(pool.map(lambda identifier: self.reserve(identifier, 2), ["c1", "c2"]))
+        with self.store.transaction() as db:
+            reservations = self.store.all(db, "reservation")
+            self.assertEqual(sum(r["acceptee"] for r in reservations), 1)
+            self.assertEqual(self.store.get(db, "produit", "p1")["stockDisponible"], 0)
+
+    def test_price_snapshot_and_optimistic_version(self):
+        self.reserve("c1", 1)
+        self.domain.update_product("p1", dict(versionAttendue=2, prixCentimes=600))
+        with self.assertRaises(Conflict):
+            self.domain.update_product("p1", dict(versionAttendue=2, stockDisponible=100))
+        with self.store.transaction() as db:
+            reservation = self.store.get(db, "reservation", "c1")
+            self.assertEqual(reservation["lignes"][0]["prixUnitaireCentimes"], 450)
+            self.assertEqual(self.store.get(db, "produit", "p1")["prixCentimes"], 600)
 
     def test_order_idempotency_and_invalid_transition(self):
         request = dict(commandeId="c1", utilisateurId="u1", creneauRetrait="2027-01-01T12:00:00Z",
