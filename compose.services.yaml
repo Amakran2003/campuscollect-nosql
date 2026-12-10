@@ -1,0 +1,54 @@
+name: campuscollect-services
+x-service: &service
+  build: .
+  image: campuscollect-services:local
+  restart: unless-stopped
+  depends_on:
+    redis:
+      condition: service_healthy
+  healthcheck:
+    test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/health', timeout=2)"]
+    interval: 3s
+    timeout: 3s
+    retries: 20
+services:
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "always"]
+    volumes:
+      - events:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "PING"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+  catalogue:
+    <<: *service
+    environment:
+      SERVICE: catalogue
+    ports: ["127.0.0.1:${CATALOGUE_PORT:-18081}:8080"]
+    volumes: ["catalogue:/data"]
+  commande:
+    <<: *service
+    environment:
+      SERVICE: commande
+    ports: ["127.0.0.1:${COMMANDE_PORT:-18082}:8080"]
+    volumes: ["commande:/data"]
+  notification:
+    <<: *service
+    environment:
+      SERVICE: notification
+    ports: ["127.0.0.1:${NOTIFICATION_PORT:-18083}:8080"]
+    volumes: ["notification:/data"]
+  statistique:
+    <<: *service
+    environment:
+      SERVICE: statistique
+    ports: ["127.0.0.1:${STATISTIQUE_PORT:-18084}:8080"]
+    volumes: ["statistique:/data"]
+volumes:
+  events:
+  catalogue:
+  commande:
+  notification:
+  statistique:
