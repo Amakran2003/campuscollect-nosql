@@ -5,3 +5,7 @@ build/
 *.log
 __pycache__/
 *.pyc
+.venv/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
