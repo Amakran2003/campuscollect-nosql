@@ -32,43 +32,53 @@ def wait_for(check, description, timeout=40):
 def main():
     identifier = uuid.uuid4().hex[:12]
     product, order = "p-" + identifier, "c-" + identifier
+    order_path = "/commandes/" + order
+    stats_path = "/statistiques?produitId=" + product
     api("catalogue", "/produits", dict(produitId=product, nom="Repas demo",
-                                      prixCentimes=450, stockDisponible=2))
+                                      prixCentimes=450, stockDisponible=4))
     wait_for(lambda: any(p["produitId"] == product for p in api("commande", "/produits")),
              "Replique catalogue recue par le service commandes")
     request = dict(commandeId=order, utilisateurId="etudiant-demo",
                    creneauRetrait="2027-01-01T12:30:00Z",
                    lignes=[dict(produitId=product, quantite=2)])
     api("commande", "/commandes", request)
-    wait_for(lambda: api("commande", "/commandes/" + order)["statut"] == "EN_PREPARATION",
+    wait_for(lambda: api("commande", order_path)["statut"] == "EN_PREPARATION",
              "Stock reserve et commande confirmee par evenement")
     current = next(p for p in api("catalogue", "/produits") if p["produitId"] == product)
+    assert current["stockDisponible"] == 2
     api("catalogue", "/produits/" + product,
         dict(versionAttendue=current["version"], prixCentimes=600), "PATCH")
     wait_for(lambda: any(p["produitId"] == product and p["prixCentimes"] == 600
                         for p in api("commande", "/produits")),
              "Nouveau prix propage dans la replique")
-    assert api("commande", "/commandes/" + order)["montantTotalCentimes"] == 900
+    assert api("commande", order_path)["montantTotalCentimes"] == 900
     print("OK - Le prix d'achat reste fige malgre la mise a jour du catalogue")
-    api("commande", "/commandes", request)
     rejected = order + "-refus"
-    api("commande", "/commandes", dict(request, commandeId=rejected))
+    api("commande", "/commandes", dict(request, commandeId=rejected,
+                                      lignes=[dict(produitId=product, quantite=3)]))
     wait_for(lambda: api("commande", "/commandes/" + rejected)["statut"] == "REFUSEE",
              "Seconde commande refusee sans survente")
-    api("commande", "/commandes/" + order + "/statut", {"statut": "PRETE"}, "PATCH")
+    api("commande", order_path + "/statut", {"statut": "PRETE"}, "PATCH")
     wait_for(lambda: any(n["commandeId"] == order and n["type"] == "CommandePrete"
                         for n in api("notification", "/notifications")),
              "Notification preparee dans un autre service")
-    api("commande", "/commandes/" + order + "/statut", {"statut": "RETIREE"}, "PATCH")
+    withdrawn = api("commande", order_path + "/statut", {"statut": "RETIREE"}, "PATCH")
     # La route top 5 peut exclure un produit si la base contient deja beaucoup de ventes.
     # Lire la projection cible via une requete filtree par produit.
-    stats = wait_for(lambda: next((s for s in api("statistique", "/statistiques?produitId=" + product)
+    stats = wait_for(lambda: next((s for s in api("statistique", stats_path)
                                   if s["produitId"] == product), None),
                      "Projection statistique disponible")
     assert (stats["quantiteVendue"], stats["chiffreAffairesCentimes"], stats["nombreCommandes"]) == (2, 900, 1)
+
+    replayed = api("commande", "/commandes", request)
+    assert replayed == withdrawn
     for service in URLS:
         wait_for(lambda service=service: api(service, "/operations")["outboxPending"] == 0,
                  "Outbox vide : " + service)
+    current = next(p for p in api("catalogue", "/produits") if p["produitId"] == product)
+    assert current["stockDisponible"] == 2
+    assert api("statistique", stats_path) == [stats]
+    print("OK - Commande renvoyee : stock et statistiques inchanges")
     print("SUCCES : 2 produits, 900 centimes, 1 commande. Identifiant :", identifier)
 
 
