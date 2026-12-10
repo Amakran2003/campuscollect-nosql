@@ -1,0 +1,295 @@
+{
+  "versionApplication": 2,
+  "versionContratEvenement": 1,
+  "description": "Contrats de la version HTTP. Les anciens JSON sont les exemples de la demonstration Redis initiale.",
+  "enveloppeExemple": {
+    "eventId": "c48b7a16-7cae-427f-8845-01b982a2f3ca",
+    "eventVersion": 1,
+    "type": "ProduitCree",
+    "serviceEmetteur": "catalogue",
+    "serviceRecepteurs": [
+      "commande"
+    ],
+    "agregatId": "p1",
+    "occurredAt": "2026-12-10T12:00:00+00:00",
+    "data": {
+      "produitId": "p1",
+      "nom": "Sandwich poulet",
+      "prixCentimes": 450,
+      "stockDisponible": 2,
+      "version": 1
+    }
+  },
+  "regles": [
+    "eventId est genere une seule fois dans la transaction source et conserve a chaque publication.",
+    "data est un instantane des champs transportes; une replique remplace son instantane seulement si la version est plus recente.",
+    "occurredAt et dateRetrait sont generes en UTC.",
+    "Aucune commande ne fournit son propre prix d'achat.",
+    "Les versions de commande incluent EN_ATTENTE_STOCK; elles different du scenario initial."
+  ],
+  "commandes": [
+    {
+      "service": "catalogue",
+      "methode": "POST",
+      "route": "/produits",
+      "exemple": {
+        "produitId": "p1",
+        "nom": "Sandwich poulet",
+        "prixCentimes": 450,
+        "stockDisponible": 2,
+        "version": 1
+      }
+    },
+    {
+      "service": "catalogue",
+      "methode": "PATCH",
+      "route": "/produits/p1",
+      "exemple": {
+        "versionAttendue": 1,
+        "prixCentimes": 500,
+        "stockDisponible": 3
+      }
+    },
+    {
+      "service": "commande",
+      "methode": "POST",
+      "route": "/commandes",
+      "exemple": {
+        "commandeId": "c1",
+        "utilisateurId": "u1",
+        "creneauRetrait": "2027-01-01T12:30:00Z",
+        "lignes": [
+          {
+            "produitId": "p1",
+            "quantite": 2
+          }
+        ]
+      }
+    },
+    {
+      "service": "commande",
+      "methode": "PATCH",
+      "route": "/commandes/c1/statut",
+      "exemple": {
+        "statut": "PRETE"
+      }
+    }
+  ],
+  "evenements": [
+    {
+      "type": "ProduitCree",
+      "emetteur": "catalogue",
+      "recepteurs": [
+        "commande"
+      ],
+      "champs": [
+        "produitId",
+        "nom",
+        "prixCentimes",
+        "stockDisponible",
+        "version"
+      ],
+      "creationReplica": true
+    },
+    {
+      "type": "ProduitModifie",
+      "emetteur": "catalogue",
+      "recepteurs": [
+        "commande"
+      ],
+      "champs": [
+        "produitId",
+        "nom",
+        "prixCentimes",
+        "stockDisponible",
+        "version"
+      ],
+      "miseAJourReplica": true
+    },
+    {
+      "type": "StockProduitModifie",
+      "emetteur": "catalogue",
+      "recepteurs": [
+        "commande"
+      ],
+      "champs": [
+        "produitId",
+        "nom",
+        "prixCentimes",
+        "stockDisponible",
+        "version"
+      ],
+      "miseAJourReplica": true
+    },
+    {
+      "type": "CommandeDemandee",
+      "emetteur": "commande",
+      "recepteurs": [
+        "catalogue"
+      ],
+      "champs": [
+        "commandeId",
+        "utilisateurId",
+        "creneauRetrait",
+        "lignes"
+      ],
+      "effet": "Reservation atomique de toutes les lignes ou refus sans decrement"
+    },
+    {
+      "type": "StockReserve",
+      "emetteur": "catalogue",
+      "recepteurs": [
+        "commande"
+      ],
+      "champs": [
+        "commandeId",
+        "lignes",
+        "montantTotalCentimes"
+      ],
+      "effet": "Confirmation et prix d'achat figes"
+    },
+    {
+      "type": "StockRefuse",
+      "emetteur": "catalogue",
+      "recepteurs": [
+        "commande"
+      ],
+      "champs": [
+        "commandeId",
+        "motif"
+      ],
+      "effet": "Statut REFUSEE"
+    },
+    {
+      "type": "CommandeCreee",
+      "emetteur": "commande",
+      "recepteurs": [
+        "notification"
+      ],
+      "champs": "Instantane de commande; dateRetrait ajoutee pour CommandeRetiree",
+      "effet": "Notification; statistique ignore CommandePrete"
+    },
+    {
+      "type": "CommandeRefusee",
+      "emetteur": "commande",
+      "recepteurs": [
+        "notification"
+      ],
+      "champs": "Instantane de commande; dateRetrait ajoutee pour CommandeRetiree",
+      "effet": "Notification; statistique ignore CommandePrete"
+    },
+    {
+      "type": "CommandePrete",
+      "emetteur": "commande",
+      "recepteurs": [
+        "notification",
+        "statistique"
+      ],
+      "champs": "Instantane de commande; dateRetrait ajoutee pour CommandeRetiree",
+      "effet": "Notification; statistique ignore CommandePrete"
+    },
+    {
+      "type": "CommandeRetiree",
+      "emetteur": "commande",
+      "recepteurs": [
+        "notification",
+        "statistique"
+      ],
+      "champs": "Instantane de commande; dateRetrait ajoutee pour CommandeRetiree",
+      "effet": "Notification et projection"
+    }
+  ],
+  "agregats": [
+    {
+      "service": "catalogue",
+      "type": "produit",
+      "exemple": {
+        "produitId": "p1",
+        "nom": "Sandwich poulet",
+        "prixCentimes": 450,
+        "stockDisponible": 2,
+        "version": 1
+      }
+    },
+    {
+      "service": "catalogue",
+      "type": "reservation",
+      "exemple": {
+        "commandeId": "c1",
+        "acceptee": true,
+        "lignes": [
+          {
+            "produitId": "p1",
+            "nomProduitAchat": "Sandwich poulet",
+            "prixUnitaireCentimes": 450,
+            "quantite": 2
+          }
+        ],
+        "montantTotalCentimes": 900
+      }
+    },
+    {
+      "service": "commande",
+      "type": "commande",
+      "description": "Demande initiale conservee dans demande pour verifier les retries HTTP; statut, version, dateCreation et valeurs d'achat dans l'agregat."
+    },
+    {
+      "service": "commande",
+      "type": "replica",
+      "source": "ProduitCree / ProduitModifie / StockProduitModifie",
+      "exemple": {
+        "produitId": "p1",
+        "nom": "Sandwich poulet",
+        "prixCentimes": 450,
+        "stockDisponible": 0,
+        "version": 2
+      }
+    },
+    {
+      "service": "notification",
+      "type": "notification",
+      "exemple": {
+        "notificationId": "event-id",
+        "commandeId": "c1",
+        "utilisateurId": "u1",
+        "type": "CommandePrete",
+        "statutEnvoi": "A_ENVOYER",
+        "message": "Commande c1 : PRETE"
+      }
+    },
+    {
+      "service": "notification",
+      "type": "replica",
+      "source": "Dernier instantane de commande recu"
+    },
+    {
+      "service": "statistique",
+      "type": "commande-projetee",
+      "source": "Copie de CommandeRetiree et marqueur de projection"
+    },
+    {
+      "service": "statistique",
+      "type": "statistique",
+      "exemple": {
+        "date": "2026-12-10",
+        "produitId": "p1",
+        "quantiteVendue": 2,
+        "chiffreAffairesCentimes": 900,
+        "nombreCommandes": 1
+      }
+    }
+  ],
+  "requete": {
+    "methode": "GET",
+    "route": "/statistiques?date=2026-12-10&produitId=p1",
+    "tri": "quantiteVendue decroissante, produitId croissant",
+    "limite": 5
+  },
+  "statuts": [
+    "EN_ATTENTE_STOCK",
+    "EN_PREPARATION",
+    "REFUSEE",
+    "PRETE",
+    "RETIREE"
+  ]
+}
