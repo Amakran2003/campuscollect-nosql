@@ -95,6 +95,7 @@ class Domain:
         return order, True
 
     def transition(self, identifier, status):
+        status = text(status, "statut")
         with self.store.transaction() as db:
             order = self.store.get(db, "commande", identifier)
             if order is None:
