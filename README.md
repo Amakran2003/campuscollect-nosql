@@ -4,6 +4,8 @@ Version actuelle : quatre services HTTP independants, reservation de stock,
 Transactional Outbox, inbox idempotente et transport Redis Streams.
 Le [guide des services](docs/services.md) contient les API, diagrammes,
 commandes de demonstration et limites.
+Le [bilan de verification](docs/validation.md) relie les consignes aux livrables
+et indique les tests effectivement executes.
 
 ```bash
 docker compose -f compose.services.yaml build catalogue

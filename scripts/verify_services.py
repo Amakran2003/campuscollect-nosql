@@ -42,6 +42,14 @@ def main():
     api("commande", "/commandes", request)
     wait_for(lambda: api("commande", "/commandes/" + order)["statut"] == "EN_PREPARATION",
              "Stock reserve et commande confirmee par evenement")
+    current = next(p for p in api("catalogue", "/produits") if p["produitId"] == product)
+    api("catalogue", "/produits/" + product,
+        dict(versionAttendue=current["version"], prixCentimes=600), "PATCH")
+    wait_for(lambda: any(p["produitId"] == product and p["prixCentimes"] == 600
+                        for p in api("commande", "/produits")),
+             "Nouveau prix propage dans la replique")
+    assert api("commande", "/commandes/" + order)["montantTotalCentimes"] == 900
+    print("OK - Le prix d'achat reste fige malgre la mise a jour du catalogue")
     api("commande", "/commandes", request)
     rejected = order + "-refus"
     api("commande", "/commandes", dict(request, commandeId=rejected))
