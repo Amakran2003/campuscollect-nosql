@@ -14,10 +14,12 @@ def compose(*args):
 
 def main():
     identifier = "outage-" + uuid.uuid4().hex[:12]
+    seller = api("catalogue", "/auth/token", {
+        "utilisateurId": "vendeur-demo", "motDePasse": "vendeur"})["token"]
     try:
         compose("stop", "redis")
         api("catalogue", "/produits", dict(produitId=identifier, nom="Produit pendant panne",
-                                          prixCentimes=300, stockDisponible=1))
+                                          prixCentimes=300, stockDisponible=1), token=seller)
         assert api("catalogue", "/operations")["outboxPending"] >= 1
         assert any(p["produitId"] == identifier for p in api("catalogue", "/produits"))
         print("OK - Agregat et outbox valides alors que Redis est arrete")
