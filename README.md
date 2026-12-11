@@ -1,7 +1,8 @@
 # Projet NoSQL - CampusCollect
 
-Version actuelle : quatre services HTTP independants, reservation de stock,
-Transactional Outbox, inbox idempotente et transport Redis Streams.
+Version actuelle : quatre services HTTP independants, reservation et annulation
+avec restitution de stock, JWT par role, Transactional Outbox, inbox idempotente
+et transport Redis Streams.
 Le [guide des services](docs/services.md) contient les API, diagrammes,
 commandes de demonstration et limites.
 Le [bilan de verification](docs/validation.md) relie les consignes aux livrables

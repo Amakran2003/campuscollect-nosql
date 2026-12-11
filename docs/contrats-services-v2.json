@@ -161,6 +161,28 @@
       "effet": "Statut REFUSEE"
     },
     {
+      "type": "CommandeAnnulee",
+      "emetteur": "commande",
+      "recepteurs": [
+        "catalogue",
+        "notification"
+      ],
+      "champs": "Instantane de commande avec statut ANNULEE",
+      "effet": "Demande de restitution du stock et notification"
+    },
+    {
+      "type": "StockRestitue",
+      "emetteur": "catalogue",
+      "recepteurs": [
+        "commande"
+      ],
+      "champs": [
+        "commandeId",
+        "lignes"
+      ],
+      "effet": "Stock restitue une seule fois; reservation marquee remboursee"
+    },
+    {
       "type": "CommandeCreee",
       "emetteur": "commande",
       "recepteurs": [

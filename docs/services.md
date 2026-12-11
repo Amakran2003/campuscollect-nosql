@@ -30,22 +30,41 @@ CATALOGUE_URL=http://127.0.0.1:19081.
 ## API et commandes
 
 Toutes les requetes d'ecriture utilisent Content-Type: application/json.
+Les ecritures utilisent aussi `Authorization: Bearer <token>`. Les comptes de
+demonstration sont `etudiant-demo/etudiant`, `vendeur-demo/vendeur` et
+`admin-demo/admin`. En production, definir `JWT_SECRET` et `AUTH_USERS` (JSON).
+
+Le role `vendeur` ou `administrateur` est requis pour modifier le catalogue et
+faire avancer une commande. Un `etudiant` peut creer une commande et annuler
+ses propres commandes.
+
+Pour obtenir un token de demonstration :
+
+```bash
+TOKEN=$(curl -sS http://127.0.0.1:18082/auth/token -H 'Content-Type: application/json' \
+  -d '{"utilisateurId":"etudiant-demo","motDePasse":"etudiant"}' \
+  | python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])')
+VENDEUR_TOKEN=$(curl -sS http://127.0.0.1:18081/auth/token -H 'Content-Type: application/json' \
+  -d '{"utilisateurId":"vendeur-demo","motDePasse":"vendeur"}' \
+  | python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])')
+```
 Les exemples ci-dessous utilisent des identifiants fixes : changer ces
 identifiants pour refaire manuellement le scenario sans conflit.
 
 ```bash
-curl -sS http://127.0.0.1:18081/produits -H 'Content-Type: application/json' -d '{"produitId":"sandwich-1","nom":"Sandwich poulet","prixCentimes":450,"stockDisponible":10}'
-curl -sS http://127.0.0.1:18082/commandes -H 'Content-Type: application/json' -d '{"commandeId":"commande-1","utilisateurId":"etudiant-1","creneauRetrait":"2027-01-01T12:30:00Z","lignes":[{"produitId":"sandwich-1","quantite":2}]}'
+curl -sS http://127.0.0.1:18081/produits -H "Authorization: Bearer $VENDEUR_TOKEN" -H 'Content-Type: application/json' -d '{"produitId":"sandwich-1","nom":"Sandwich poulet","prixCentimes":450,"stockDisponible":10}'
+curl -sS http://127.0.0.1:18082/commandes -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d '{"commandeId":"commande-1","utilisateurId":"etudiant-demo","creneauRetrait":"2027-01-01T12:30:00Z","lignes":[{"produitId":"sandwich-1","quantite":2}]}'
 curl -sS http://127.0.0.1:18082/commandes/commande-1
+curl -sS -X PATCH http://127.0.0.1:18082/commandes/commande-1/statut -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d '{"statut":"ANNULEE"}'
 ```
 
 POST /commandes renvoie 202 et EN_ATTENTE_STOCK. Attendre EN_PREPARATION
 avant les changements de statut suivants :
 
 ```bash
-curl -sS -X PATCH http://127.0.0.1:18082/commandes/commande-1/statut -H 'Content-Type: application/json' -d '{"statut":"PRETE"}'
+curl -sS -X PATCH http://127.0.0.1:18082/commandes/commande-1/statut -H "Authorization: Bearer $VENDEUR_TOKEN" -H 'Content-Type: application/json' -d '{"statut":"PRETE"}'
 curl -sS http://127.0.0.1:18083/notifications
-curl -sS -X PATCH http://127.0.0.1:18082/commandes/commande-1/statut -H 'Content-Type: application/json' -d '{"statut":"RETIREE"}'
+curl -sS -X PATCH http://127.0.0.1:18082/commandes/commande-1/statut -H "Authorization: Bearer $VENDEUR_TOKEN" -H 'Content-Type: application/json' -d '{"statut":"RETIREE"}'
 curl -sS 'http://127.0.0.1:18084/statistiques?produitId=sandwich-1'
 ```
 
@@ -57,6 +76,11 @@ PATCH /produits/<id> accepte prixCentimes et/ou stockDisponible, avec
 versionAttendue obligatoire. GET /produits du catalogue fournit cette version.
 Une version obsolete renvoie 409 pour eviter d'ecraser une reservation recente.
 GET /produits du service commande lit uniquement sa replique.
+
+Une commande peut passer a `ANNULEE` avant le retrait, tant qu'elle est en
+attente de stock, en preparation ou prete. Le catalogue restitue alors les
+quantites reservees dans une transaction atomique, marque la reservation comme
+`remboursee` et publie `StockRestitue`. Une seconde livraison est sans effet.
 
 Reenvoyer POST /commandes avec le meme commandeId et le meme contenu
 retourne la commande existante sans nouvel effet. Un contenu different renvoie 409.
@@ -145,7 +169,7 @@ demonstration conserve aussi les agregats dans Redis pour l'etape 7.
 Si PostgreSQL ou Spring Boot sont imposes, une migration reste necessaire.
 Ce projet ne remplace pas le devoir 08b+ imposant Redis Lists et le code du prof.
 
-Une seule instance par service est prevue. Pas d'authentification, de paiement,
+Une seule instance par service est prevue. Pas de paiement,
 de mail reel, d'annulation/remboursement, de TLS ou de deploiement Internet.
 Les ports sont limites a la machine locale. Les listes et statistiques sont
 simples, sans pagination ni index analytique adapte aux grandes bases.

@@ -101,6 +101,12 @@ class Domain:
             if order is None:
                 raise Invalid("Commande inconnue")
             allowed = {"EN_PREPARATION": "PRETE", "PRETE": "RETIREE"}
+            if status == "ANNULEE" and order["statut"] in ("EN_ATTENTE_STOCK", "EN_PREPARATION", "PRETE"):
+                order["statut"] = status
+                order["version"] += 1
+                self.store.put(db, "commande", identifier, order)
+                self.store.emit(db, "CommandeAnnulee", identifier, order, ["catalogue", "notification"])
+                return order
             if order["statut"] == status:
                 return order
             if allowed.get(order["statut"]) != status:
@@ -118,6 +124,8 @@ class Domain:
         role, name, data = self.store.service, event["type"], event["data"]
         if role == "catalogue" and name == "CommandeDemandee":
             self.reserve(db, data)
+        elif role == "catalogue" and name == "CommandeAnnulee":
+            self.release(db, data)
         elif role == "commande" and name in ("ProduitCree", "ProduitModifie", "StockProduitModifie"):
             previous = self.store.get(db, "replica", data["produitId"])
             if previous is None or previous["version"] < data["version"]:
@@ -134,6 +142,12 @@ class Domain:
             self.store.put(db, "commande", data["commandeId"], order)
             self.store.emit(db, "CommandeCreee" if name == "StockReserve" else "CommandeRefusee",
                             data["commandeId"], order, ["notification"])
+        elif role == "commande" and name == "StockRestitue":
+            order = self.store.get(db, "commande", data["commandeId"])
+            if order and order.get("statut") == "ANNULEE":
+                order["stockRestitue"] = True
+                order["version"] += 1
+                self.store.put(db, "commande", data["commandeId"], order)
         elif role == "notification" and name.startswith("Commande"):
             previous = self.store.get(db, "replica", data["commandeId"])
             if previous is None or previous["version"] < data["version"]:
@@ -149,6 +163,10 @@ class Domain:
     def reserve(self, db, request):
         identifier = request["commandeId"]
         if self.store.get(db, "reservation", identifier):
+            return
+        if self.store.get(db, "annulation", identifier):
+            self.store.put(db, "reservation", identifier, dict(commandeId=identifier, acceptee=False,
+                            motif="Commande annulee avant reservation"))
             return
         products, lines = [], []
         for line in request["lignes"]:
@@ -170,6 +188,28 @@ class Domain:
                       montantTotalCentimes=sum(l["quantite"] * l["prixUnitaireCentimes"] for l in lines))
         self.store.put(db, "reservation", identifier, dict(result, acceptee=True))
         self.store.emit(db, "StockReserve", identifier, result, ["commande"])
+
+    def release(self, db, order):
+        identifier = order["commandeId"]
+        reservation = self.store.get(db, "reservation", identifier)
+        if reservation is None:
+            self.store.put(db, "annulation", identifier, {"commandeId": identifier})
+            self.store.emit(db, "StockRestitue", identifier,
+                            dict(commandeId=identifier, lignes=[]), ["commande"])
+            return
+        if not reservation.get("acceptee") or reservation.get("remboursee"):
+            return
+        for line in reservation["lignes"]:
+            product = self.store.get(db, "produit", line["produitId"])
+            if product:
+                product["stockDisponible"] += line["quantite"]
+                product["version"] += 1
+                self.store.put(db, "produit", line["produitId"], product)
+                self.store.emit(db, "StockProduitModifie", line["produitId"], product, ["commande"])
+        reservation["remboursee"] = True
+        self.store.put(db, "reservation", identifier, reservation)
+        self.store.emit(db, "StockRestitue", identifier,
+                        dict(commandeId=identifier, lignes=reservation["lignes"]), ["commande"])
 
     def project(self, db, order):
         identifier = order["commandeId"]
